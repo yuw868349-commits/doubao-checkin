@@ -93,9 +93,15 @@ jobs:
           cache: pip
       - name: Audit dependencies
         run: |
-          pip install .
+          python - <<'PY' > /tmp/audit-requirements.txt
+          import pathlib
+          import tomllib
+
+          data = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))
+          print("\n".join(data["project"]["dependencies"]))
+          PY
           pip install "pip-audit>=2.7,<3"
-          pip-audit --strict --skip-editable
+          pip-audit --strict -r /tmp/audit-requirements.txt
 
   workflows:
     runs-on: ubuntu-latest
