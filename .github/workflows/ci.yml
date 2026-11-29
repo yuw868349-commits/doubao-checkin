@@ -93,7 +93,7 @@ jobs:
           cache: pip
       - name: Audit dependencies
         run: |
-          pip install -e .
+          pip install .
           pip install "pip-audit>=2.7,<3"
           pip-audit --strict --skip-editable
 
