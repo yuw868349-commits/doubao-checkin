@@ -42,7 +42,7 @@ dev = [
     "pre-commit>=3.7,<5",
     "pip-audit>=2.7,<3",
     "build>=1.2,<2",
-    "twine>=5,<7",
+    "twine>=5,<8",
 ]
 
 [project.scripts]
