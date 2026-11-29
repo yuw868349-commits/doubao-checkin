@@ -12,11 +12,11 @@ python checkin.py doctor --online
 
 ### `AUTH_ERROR` / `NO_CREDENTIAL`
 
-登录态过期或没有找到凭据。
+登录态过期，或者没有找到凭据。
 
-- 电脑版用户：重新打开豆包客户端登录，再跑 `doctor --online`。
-- 服务器用户：重新导出 Cookie，覆盖 `data/cookies.json`，或更新 `DOUBAO_COOKIES_JSON`。
+- 重新从浏览器导出 Cookie，覆盖 `data/cookies.json`，或更新 `DOUBAO_COOKIES_JSON`。
 - 不要反复重试，先换凭据。
+- `doctor --json` 的 `credential_mode` 会显示当前用的是 `env` 还是 `file`。
 
 ### `SIGNIN_CLOSED`（`710010702`）
 

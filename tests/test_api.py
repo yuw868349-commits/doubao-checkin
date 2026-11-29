@@ -99,6 +99,17 @@ def test_network_errors_retry_then_raise(monkeypatch):
     assert len(calls) == 3
 
 
+def test_timeouts_are_distinguished_from_network_errors(monkeypatch):
+    monkeypatch.setattr(config.Timing, "RETRIES", 0)
+
+    def fake_urlopen(request, timeout):
+        raise TimeoutError("slow")
+
+    monkeypatch.setattr(api.urllib.request, "urlopen", fake_urlopen)
+    with pytest.raises(api.TimeoutApiError):
+        api.Client(_cookies()).post("/x")
+
+
 def test_recovers_after_one_network_error(monkeypatch):
     calls = []
     monkeypatch.setattr(config.Timing, "RETRIES", 1)

@@ -8,7 +8,6 @@
 from __future__ import annotations
 
 import json
-import random
 import time
 import urllib.error
 import urllib.parse
@@ -22,6 +21,10 @@ from . import config, report
 
 class ApiError(RuntimeError):
     """网络层失败，已经重试到上限。"""
+
+
+class TimeoutApiError(ApiError):
+    """请求超时，已经重试到上限。"""
 
 
 class AuthError(RuntimeError):
@@ -112,6 +115,10 @@ class Client:
                 delay = config.Timing.BACKOFF[min(attempt, len(config.Timing.BACKOFF) - 1)]
                 report.append_log(f"请求 {path} 失败（{last_error}），{delay:.0f} 秒后重试")
                 time.sleep(delay)
+        if isinstance(last_error, TimeoutError) or isinstance(
+            getattr(last_error, "reason", None), TimeoutError
+        ):
+            raise TimeoutApiError(f"请求 {path} 超时：{last_error}")
         raise ApiError(f"请求 {path} 失败：{last_error}")
 
     @staticmethod
@@ -121,8 +128,3 @@ class Client:
         except (TypeError, ValueError):
             code = -1
         return ApiResponse(code=code, msg=str(raw.get("msg") or ""), data=raw.get("data"), raw=raw)
-
-
-def jitter_sleep(base: float) -> None:
-    """带抖动，避免多实例同时撞接口。"""
-    time.sleep(base + random.uniform(0, base / 2))  # noqa: S311 - 只是退避抖动，不需要密码学随机

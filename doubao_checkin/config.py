@@ -9,7 +9,6 @@ import contextlib
 import datetime as dt
 import os
 import pathlib
-import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -24,7 +23,6 @@ SITE = "https://www.doubao.com"
 # 活动与额度接口
 CAMPAIGN_GROUP = "pc_incentive_task_mvp_v3"
 DETAIL_PATH = "/alice/ug/campaign/v3/detail/"
-LIST_PATH = "/alice/ug/campaign/list/"
 RECORDS_PATH = "/alice/ug/campaign/quota/records/"
 REPORT_PATH = "/alice/ug/campaign/landing/report"
 CHECKIN_PATH = "/alice/ug/campaign/landing/checkin"
@@ -74,19 +72,34 @@ SESSION_COOKIE_NAMES = (
 )
 
 
+def _env_int(name: str, default: int, *, minimum: int = 0) -> int:
+    try:
+        value = int(os.environ.get(name, default))
+    except (TypeError, ValueError):
+        return default
+    return max(minimum, value)
+
+
+def _env_float(name: str, default: float, *, minimum: float = 0.0) -> float:
+    try:
+        value = float(os.environ.get(name, default))
+    except (TypeError, ValueError):
+        return default
+    return max(minimum, value)
+
+
 class Timing:
     """网络参数集中在这里改。"""
 
-    TIMEOUT = float(os.environ.get("DOUBAO_TIMEOUT", "20"))
-    RETRIES = int(os.environ.get("DOUBAO_RETRIES", "2"))
+    TIMEOUT = _env_float("DOUBAO_TIMEOUT", 20.0, minimum=1.0)
+    RETRIES = _env_int("DOUBAO_RETRIES", 2, minimum=0)
     BACKOFF = (1.0, 3.0)
-    BUDGET_SECONDS = int(os.environ.get("DOUBAO_BUDGET_SECONDS", "120"))
-    POLL_INTERVAL = int(os.environ.get("DOUBAO_POLL_INTERVAL", "600"))
-    POLL_WINDOW = int(os.environ.get("DOUBAO_POLL_WINDOW", "21600"))
+    POLL_INTERVAL = _env_int("DOUBAO_POLL_INTERVAL", 600, minimum=1)
+    POLL_WINDOW = _env_int("DOUBAO_POLL_WINDOW", 21600, minimum=0)
 
 
-BUDGET_SECONDS = Timing.BUDGET_SECONDS
 NOTIFY_TIMEOUT = 10
+NOTIFY_WEBHOOK = os.environ.get("DOUBAO_NOTIFY_WEBHOOK", "").strip()
 
 
 def ensure_dirs() -> None:
@@ -105,7 +118,3 @@ def writable(path: pathlib.Path) -> tuple[bool, str | None]:
         return True, None
     except OSError as exc:
         return False, str(exc)
-
-
-def python_ok() -> bool:
-    return sys.version_info >= (3, 10)

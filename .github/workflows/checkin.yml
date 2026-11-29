@@ -44,13 +44,13 @@ jobs:
 
       - name: Install
         if: steps.secret.outputs.present == 'true'
-        run: pip install -e .
+        run: pip install .
 
       - name: Run check-in
         if: steps.secret.outputs.present == 'true'
         env:
           DOUBAO_COOKIES_JSON: ${{ secrets.DOUBAO_COOKIES_JSON }}
-        run: python checkin.py run --json
+        run: python -m doubao_checkin run --json
 
       - name: Write summary
         if: always()
@@ -72,10 +72,9 @@ jobs:
               print("没有生成结果文件，检查上一步日志。")
           else:
               data = json.loads(path.read_text(encoding="utf-8"))
-              print("| 字段 | 值 |")
-              print("| --- | --- |")
-              for key in ("result", "report", "mode", "detail", "saved_at", "duration_ms"):
-                  print(f"| {key} | {data.get(key)} |")
+              print("```json")
+              print(json.dumps(data, ensure_ascii=False, indent=2))
+              print("```")
           PY
 
       - name: Upload result

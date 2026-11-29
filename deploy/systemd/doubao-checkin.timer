@@ -1,3 +1,4 @@
+# 每天 08:10（本机时区）执行；Persistent=true 会在停机后补跑。
 [Unit]
 Description=Run Doubao check-in every morning
 

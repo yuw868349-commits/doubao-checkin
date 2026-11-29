@@ -22,7 +22,7 @@ jobs:
           cache: pip
       - name: Build
         run: |
-          pip install build twine
+          pip install "build>=1.2,<2" "twine>=5,<8"
           python -m build
           twine check dist/*
       - name: Create GitHub Release

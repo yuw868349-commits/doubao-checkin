@@ -7,7 +7,7 @@
 ```text
 checkin.py
   └─ doubao_checkin/cli.py
-       ├─ 解析命令、计算退出码
+       ├─ 解析命令、JSON / 文本输出、退出码
        ├─ 读 / 写 data/last-result.json
        ├─ 可选 webhook 通知
        └─ doubao_checkin/campaign.py
@@ -18,12 +18,10 @@ checkin.py
                  └─ doubao_checkin/api.py
                       ├─ 客户端信封 query（aid/version_code/pc_version/web_tab_id…）
                       ├─ Cookie、UA、Referer、Agw-Js-Conv
-                      ├─ 超时、重试、退避
-                      └─ AuthError / ApiError
-                           └─ doubao_checkin/credentials.py
-                                ├─ DOUBAO_COOKIES_JSON
-                                ├─ data/cookies.json
-                                └─ macOS / Windows 客户端凭据
+                      ├─ 超时、重试、退避、错误分类
+                      └─ doubao_checkin/credentials.py
+                           ├─ DOUBAO_COOKIES_JSON
+                           └─ data/cookies.json
 ```
 
 ## 模块职责
@@ -31,15 +29,15 @@ checkin.py
 | 模块 | 职责 | 改版时优先看 |
 | --- | --- | --- |
 | `config.py` | 站点、活动组、接口路径、信封参数、UA、超时 | 接口路径或 query 参数变了 |
-| `api.py` | HTTP 客户端、Cookie 注入、重试、错误分类 | 返回结构或鉴权方式变了 |
+| `api.py` | HTTP 客户端、Cookie 注入、重试、超时与错误分类 | 返回结构或鉴权方式变了 |
 | `campaign.py` | 任务字段解析、签到、领奖、额度流水 | 活动 JSON 字段变了 |
-| `cli.py` | 命令、参数、结果输出、退出码 | 新增命令或输出格式 |
+| `cli.py` | 命令、参数、JSON / 文本输出、退出码 | 新增命令或输出格式 |
 | `report.py` | 结果码、退出码、结果文件、日志 | 新增结果状态 |
-| `credentials.py` | 环境变量 / 文件 / 客户端凭据 | 新增凭据来源 |
+| `credentials.py` | 环境变量 / 文件 Cookie | 凭据格式变了 |
 
 ## 一次 `run` 发生了什么
 
-1. `load_credential()` 按优先级找 Cookie；找不到返回 `NO_CREDENTIAL`。
+1. `load_credential()` 按优先级读 Cookie；找不到返回 `NO_CREDENTIAL`。
 2. `CampaignApi.today_signin()` 拉额度流水，找今天的 `daily_signin`。
 3. 如果找到：直接返回 `already`，不碰签到接口（幂等）。
 4. 如果没找到：先 `landing/report` 上报一次 click，再 `landing/checkin`。
@@ -65,13 +63,21 @@ checkin.py
 | 参数/结构 | `FAILED` / `unknown` | 不盲目重试，先看 `detail` |
 | 未预期异常 | `ERROR` | 记录 `detail`，再排查 |
 
+## 输出
+
+- `run` / `silent` / `silent-poll`：默认单行结果，`--json` 输出完整 `CheckinResult`。
+- `tasks` / `status`：`--json` 输出活动与任务结构。
+- `records`：`--json` 输出额度流水数组。
+- `claim`：`--json` 输出 `success`、`failed`、`reasons`。
+- `doctor`：`--json` 输出版本、凭据来源、会话天数、数据目录和接口状态。
+
 ## 数据文件
 
 `data/` 整体在 `.gitignore` 里：
 
 | 文件 | 内容 | 权限 |
 | --- | --- | --- |
-| `cookies.json` | 登录态 | 600 |
+| `cookies.json` | 登录态 | 建议 600 |
 | `last-result.json` | 最近一次结构化结果 | 600 |
 | `checkin.log` | 滚动日志，不打印 Cookie | 600 |
 
@@ -83,4 +89,4 @@ checkin.py
 - 仓库不含任何真实 Cookie；示例值都是占位符。
 - 日志和结果文件不打印 Cookie / sessionid / token。
 - GitHub Actions 只从 `DOUBAO_COOKIES_JSON` secret 读取，不落盘。
-- 客户端凭据读取只读不写，不改豆包客户端的数据库。
+- 不读取、不写入豆包客户端数据库。

@@ -61,6 +61,13 @@ class Campaign:
     def claimable(self) -> list[Task]:
         return [t for t in self.tasks if t.claimable]
 
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "total_amount": self.total_amount,
+            "tasks": [task.to_dict() for task in self.tasks],
+            "milestones": self.milestones,
+        }
+
 
 @dataclass
 class SigninOutcome:

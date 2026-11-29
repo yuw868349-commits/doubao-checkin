@@ -1,38 +1,37 @@
 # 参与贡献
 
-先开 issue 描述问题，再提 PR。这个项目不大，不需要太重的流程。
+先开 issue 描述问题，再提 PR。这个项目不大，不需要重流程。
 
 ## 本地开发
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+source .venv/bin/activate
 pip install -e ".[dev]"
 pre-commit install
 make check
 ```
 
-`make check` 会跑 lint、格式检查、mypy、覆盖率测试和打包检查。也可以单独跑：
+`make check` 会跑 lint、格式检查、mypy、覆盖率测试和打包检查。单独执行：
 
 ```bash
 make lint
 make format
+make format-check
 make type
 make coverage
 make build
 ```
 
-不需要浏览器，也不需要 Chromium。
-
 ## 改代码时注意
 
-- 接口路径和客户端信封参数集中在 `doubao_checkin/config.py`；活动字段解析在 `campaign.py`，豆包改版优先改这两处。
-- 凭据读取集中在 `credentials.py`，不要往仓库里加任何真实 Cookie。
-- 新增结果码只改 `report.py` 的 `META`，退出码、日志、README 和 workflow 都从它派生。
+- 接口路径和客户端信封参数集中在 `doubao_checkin/config.py`；活动字段解析在 `campaign.py`，平台改版优先改这两处。
+- 凭据只从 `DOUBAO_COOKIES_JSON` 或 `data/cookies.json` 读取，不要加客户端数据库读取，也不要提交任何真实 Cookie。
+- 新增结果码只改 `report.py` 的 `META`，退出码、文档和 workflow 都从它派生。
 - 领奖只认服务端下发的字符串 `task_id`；不要伪造任务完成状态。
 - 不提交多账号、绕过风控、批量薅羊毛的代码。
 - 改 workflow 时跑 `actionlint`，CI 也会检查。
-- 文档改动同步检查 `README.md`、`docs/`、`CHANGELOG.md`，不要只改一处。
+- 文档改动同步检查 `README.md`、`docs/`、`CHANGELOG.md`。
 
 ## 测试
 

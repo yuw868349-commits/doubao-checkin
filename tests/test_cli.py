@@ -17,7 +17,7 @@ def isolate(tmp_path, monkeypatch):
 def test_run_defaults():
     args = cli.build_parser().parse_args(["run"])
     assert args.json is False
-    assert args.notify_webhook is None
+    assert args.notify_webhook == config.NOTIFY_WEBHOOK
 
 
 def test_silent_poll_defaults():
@@ -194,6 +194,9 @@ class _FakeCampaign:
     def milestones(self):
         return []
 
+    def to_dict(self):
+        return {"total_amount": 1800, "tasks": [self.tasks[0].to_dict()], "milestones": []}
+
 
 def campaign_task():
     from doubao_checkin.campaign import Task
@@ -252,6 +255,37 @@ def test_main_records(monkeypatch, capsys):
     monkeypatch.setattr(cli, "_open_api", _fake_api)
     assert cli.main(["records"]) == 0
     assert capsys.readouterr().out == ""
+
+
+def test_main_tasks_json(monkeypatch, capsys):
+    monkeypatch.setattr(cli, "_open_api", _fake_api)
+    assert cli.main(["tasks", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["total_amount"] == 1800
+    assert payload["tasks"][0]["title"] == "A"
+
+
+def test_main_status_json(monkeypatch, capsys):
+    monkeypatch.setattr(cli, "_open_api", _fake_api)
+    assert cli.main(["status", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["campaign"]["total_amount"] == 1800
+    assert payload["today_signin"] is None
+
+
+def test_main_claim_json(monkeypatch, capsys):
+    monkeypatch.setattr(cli, "_open_api", _fake_api)
+    assert cli.main(["claim", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload == {"success": 0, "failed": 0, "reasons": []}
+
+
+def test_silent_json_prints_result(tmp_path, monkeypatch, capsys):
+    report.write_result(CheckinResult("success", command="run"))
+    monkeypatch.setattr(cli, "_checkin_once", lambda command: pytest.fail("不该请求接口"))
+    assert cli.main(["silent", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["result"] == "already"
 
 
 def test_main_without_credential(monkeypatch, capsys):

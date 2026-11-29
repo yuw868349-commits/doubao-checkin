@@ -6,6 +6,7 @@ dist/
 build/
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
 
 # 运行产物，绝对不要提交
 data/

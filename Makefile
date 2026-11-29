@@ -1,31 +1,33 @@
-.PHONY: install lint format type test coverage audit build check clean
+PYTHON ?= python3
+
+.PHONY: install lint format format-check type test coverage build check clean
 
 install:
-	pip install -e ".[dev]"
+	$(PYTHON) -m pip install -e ".[dev]"
 
 lint:
-	ruff check .
+	$(PYTHON) -m ruff check .
 
 format:
-	ruff format --check .
+	$(PYTHON) -m ruff format .
+
+format-check:
+	$(PYTHON) -m ruff format --check .
 
 type:
-	mypy
+	$(PYTHON) -m mypy
 
 test:
-	pytest
+	$(PYTHON) -m pytest
 
 coverage:
-	pytest --cov=doubao_checkin --cov-report=term-missing --cov-report=xml --cov-fail-under=75
-
-audit:
-	pip-audit --strict --skip-editable
+	$(PYTHON) -m pytest --cov=doubao_checkin --cov-report=term-missing --cov-report=xml --cov-fail-under=75
 
 build:
-	python -m build
-	twine check dist/*
+	$(PYTHON) -m build
+	$(PYTHON) -m twine check dist/*
 
-check: lint format type coverage build
+check: lint format-check type coverage build
 
 clean:
 	rm -rf .coverage coverage.xml htmlcov .pytest_cache .ruff_cache .mypy_cache build dist *.egg-info

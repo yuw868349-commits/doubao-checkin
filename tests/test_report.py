@@ -43,7 +43,7 @@ def test_already_signed_today(tmp_path, monkeypatch):
 
 def test_login_record_is_not_a_checkin(tmp_path, monkeypatch):
     _isolate(tmp_path, monkeypatch)
-    report.write_result(CheckinResult("success", command="login"))
+    report.write_result(CheckinResult("success", command="tasks"))
     assert not report.already_signed_from_last_result()
 
 

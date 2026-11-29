@@ -21,10 +21,8 @@ class Result(str, Enum):
     SUCCESS = "success"
     ALREADY = "already"
     AUTH_ERROR = "AUTH_ERROR"
-    CLIENT_ONLY = "CLIENT_ONLY"
     NETWORK = "NETWORK"
     TIMEOUT = "TIMEOUT"
-    BROWSER = "BROWSER"
     SIGNIN_CLOSED = "SIGNIN_CLOSED"
     NO_CREDENTIAL = "NO_CREDENTIAL"
     UNKNOWN = "unknown"
@@ -45,15 +43,13 @@ META: dict[str, ResultMeta] = {
     Result.ALREADY.value: ResultMeta("今天已经签过，没有重复领取", 0, False),
     Result.UNKNOWN.value: ResultMeta("接口返回了没见过的状态", 8, True),
     Result.AUTH_ERROR.value: ResultMeta("登录态失效，需要重新登录", 2, True),
-    Result.CLIENT_ONLY.value: ResultMeta("活动页把当前会话判定成网页端，拒绝签到", 3, True),
     Result.SIGNIN_CLOSED.value: ResultMeta(
         "平台临时拒绝签到（710010702），接口和登录态正常，稍后重试", 11, True
     ),
     Result.NETWORK.value: ResultMeta("接口打不开，重试后仍然失败", 4, True),
-    Result.TIMEOUT.value: ResultMeta("时间预算用完或请求超时", 5, True),
-    Result.BROWSER.value: ResultMeta("历史结果码：浏览器模式已移除，保留兼容", 6, True),
+    Result.TIMEOUT.value: ResultMeta("请求超时，重试后仍然失败", 5, True),
     Result.NO_CREDENTIAL.value: ResultMeta("没有找到登录凭据", 7, True),
-    Result.FAILED.value: ResultMeta("页面明确提示签到失败，额度没有到账", 10, True),
+    Result.FAILED.value: ResultMeta("接口明确拒绝签到，额度没有到账", 10, True),
     Result.ERROR.value: ResultMeta("运行时出现未预期异常", 9, True),
 }
 
@@ -78,7 +74,6 @@ class CheckinResult:
     result: str
     command: str = "run"
     mode: str = ""
-    screenshot: str | None = None
     detail: str | None = None
     session_days_left: float | None = None
     duration_ms: int | None = None

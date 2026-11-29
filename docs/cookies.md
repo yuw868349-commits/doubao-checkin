@@ -1,28 +1,25 @@
 # 取 Cookie
 
-脚本需要的是豆包网页的登录态。不需要浏览器，Cookie 直接喂给 HTTP 客户端。
+脚本只需要豆包网页的登录态。不启动浏览器，Cookie 直接交给 HTTP 客户端。
 
-## 一、电脑版客户端（推荐，零配置）
+## 从浏览器复制
 
-先在豆包电脑版里登录，然后直接运行：
+在浏览器登录豆包，打开开发者工具：
 
-```bash
-python checkin.py doctor --online
-python checkin.py run
-```
+1. `Application` → `Cookies` → `https://www.doubao.com`；
+2. 找到 `sessionid`（或 `sessionid_ss`、`sid_tt`、`sid_guard`）；
+3. 复制完整 Cookie 串，或把几条 Cookie 导出成 JSON。
 
-脚本会自己去找客户端的 Cookie 库：
+最少需要一个 `sessionid` 类 Cookie。`expires` 可以省略；传 0 或负数当会话 Cookie，传毫秒时间戳会自动换算成秒。
 
-- macOS：`~/Library/Application Support/Doubao` 或容器目录下的 `Cookies`，用钥匙串里的 `Doubao Safe Storage` 解密。
-- Windows：`%LOCALAPPDATA%\Doubao`（以及 `DoubaoUserData`、`Programs\Doubao`）下的 `Network/Cookies`，走 DPAPI + AES-GCM。
+## 注入方式
 
-前提是客户端已经登录过，且系统允许当前用户读取钥匙串/DPAPI。
+按优先级：
 
-## 二、注入 Cookie
+1. 环境变量 `DOUBAO_COOKIES_JSON`；
+2. 文件 `data/cookies.json`。
 
-Linux、容器和 GitHub Actions 用这种方式。
-
-环境变量 `DOUBAO_COOKIES_JSON`，或文件 `data/cookies.json`，支持三种形状：
+支持三种形状：
 
 ```json
 [
@@ -38,30 +35,24 @@ Linux、容器和 GitHub Actions 用这种方式。
 {"cookie": "sessionid=...; sid_guard=..."}
 ```
 
-最少需要 `sessionid`（或 `sessionid_ss`、`sid_tt`、`sid_guard` 之一）。`expires` 可以省略；传 0 或负数当会话 Cookie，传毫秒时间戳会换算成秒。
-
-浏览器登录豆包后，从开发者工具里复制 Cookie 即可；只用一次，不需要跑任何浏览器自动化。
-
 ## GitHub Actions
 
-仓库 Secrets 里加一个 `DOUBAO_COOKIES_JSON`，值是上面任意一种 JSON 的压缩版。workflow 会把它注进环境变量，不落盘。
+在仓库 `Settings → Secrets and variables → Actions` 添加 `DOUBAO_COOKIES_JSON`，值是上面任意一种 JSON 的压缩版。workflow 只把它注进环境变量，不落盘。
 
 ```bash
 gh secret set DOUBAO_COOKIES_JSON -R <owner>/<repo> < cookies.json
 ```
 
-没有配置 secret 时，workflow 会跳过签到并写 notice，不会失败刷红。配置后才会真正执行。
-
-GitHub 的定时任务不保证准点，高峰期可能延迟几十分钟；cron 是 UTC，`10 0 * * *` 对应北京时间 08:10。
+没有配置 secret 时，workflow 会跳过并写 notice，不会失败刷红。定时是 UTC `10 0 * * *`，对应北京时间 08:10。
 
 ## 失效了怎么办
 
-- `AUTH_ERROR`：Cookie 过期，重新登录后覆盖 `data/cookies.json`。
+- `AUTH_ERROR`：Cookie 过期，重新登录后覆盖 `data/cookies.json`，或更新 secret。
+- `NO_CREDENTIAL`：没有找到环境变量或文件，先跑 `doctor`。
 - `SIGNIN_CLOSED`（`710010702`）：平台临时拒绝，可能是灰度、风控或时段限制；接口和登录态本身没坏，`silent-poll` 会在窗口内继续重试。
-- `NETWORK`：接口打不开，先查网络和代理。
-- `unknown`：接口回了没见过的结构，把 `data/last-result.json` 的 `detail` 贴到 issue。
+- `NETWORK` / `TIMEOUT`：接口打不开或超时，先查网络和代理。
 
-会话一般能撑 30 天左右，`doctor` 会显示 `session_days_left`，少于 7 天就重新登录。
+会话一般能撑 30 天左右。`doctor` 会显示 `session_days_left`，少于 7 天就重新登录。
 
 ## 安全
 

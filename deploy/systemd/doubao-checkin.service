@@ -1,3 +1,4 @@
+# 复制到 /etc/systemd/system/ 后，按实际用户、安装目录和虚拟环境路径修改。
 [Unit]
 Description=Doubao daily check-in
 After=network-online.target
@@ -7,7 +8,8 @@ Wants=network-online.target
 Type=oneshot
 User=doubao
 WorkingDirectory=/opt/doubao-checkin
+EnvironmentFile=-/etc/doubao-checkin.env
 Environment=DOUBAO_DATA_DIR=/var/lib/doubao-checkin
 ExecStart=/opt/doubao-checkin/.venv/bin/python checkin.py silent
-TimeoutStartSec=360
+TimeoutStartSec=180
 Nice=10

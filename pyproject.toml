@@ -22,9 +22,6 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Topic :: Utilities",
 ]
-dependencies = [
-    "pycryptodome>=3.19,<5",
-]
 
 [project.urls]
 Homepage = "https://github.com/yuw868349-commits/doubao-checkin"
@@ -40,7 +37,6 @@ dev = [
     "ruff>=0.4,<1",
     "mypy>=1.10,<3",
     "pre-commit>=3.7,<5",
-    "pip-audit>=2.7,<3",
     "build>=1.2,<2",
     "twine>=5,<8",
 ]
@@ -66,13 +62,11 @@ select = ["E", "F", "I", "UP", "B", "S", "PTH", "RET", "SIM", "C4", "ARG"]
 ignore = [
     "E501",   # 行宽交给格式化
     "S101",   # 测试里就是要 assert
-    "S603",   # subprocess 参数是固定的，没有 shell
-    "S607",   # esentutl / security 走 PATH 是预期行为
     "RET504", # 先赋值再 return 有时更好读
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["ARG001", "ARG002", "ARG005", "E402", "S105", "S106", "S608"]
+"tests/*" = ["ARG001", "ARG002", "ARG005", "E402", "S105", "S106"]
 
 [tool.mypy]
 python_version = "3.10"

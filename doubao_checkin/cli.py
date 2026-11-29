@@ -10,19 +10,19 @@ import time
 import urllib.request
 
 from . import __version__, config, report
-from .api import ApiError, AuthError
-from .campaign import CampaignApi
+from .api import ApiError, AuthError, TimeoutApiError
+from .campaign import Campaign, CampaignApi
 from .credentials import load_credential, session_days_left
 from .report import EXIT_CODES, CheckinResult, Result, append_log, write_result
 
 
 def _emit(result: CheckinResult, as_json: bool, quiet: bool = False) -> int:
-    if quiet:
+    if as_json:
+        print(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
+    elif quiet:
         append_log(
             f"{result.result}: {result.report}" + (f"；{result.detail}" if result.detail else "")
         )
-    elif as_json:
-        print(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
     else:
         print(f"[{result.result}] {result.report}")
         if result.detail:
@@ -73,6 +73,14 @@ def _checkin_once(command: str) -> CheckinResult:
     except AuthError as exc:
         return CheckinResult(
             Result.AUTH_ERROR.value,
+            command=command,
+            mode="api",
+            detail=str(exc),
+            session_days_left=days,
+        )
+    except TimeoutApiError as exc:
+        return CheckinResult(
+            Result.TIMEOUT.value,
             command=command,
             mode="api",
             detail=str(exc),
@@ -188,12 +196,11 @@ def _doctor(as_json: bool, online: bool) -> int:
     return 0 if not problems else 1
 
 
-def _print_campaign(api: CampaignApi) -> None:
-    campaign = api.detail()
-    today = api.today_signin()
+def _print_campaign(campaign: Campaign, today: dict | None, *, show_today: bool = True) -> None:
     print(f"活动组：{config.CAMPAIGN_GROUP}")
     print(f"累计额度：{campaign.total_amount if campaign.total_amount is not None else '未知'}")
-    print(f"今日签到：{'已签' if today else '未签'}")
+    if show_today:
+        print(f"今日签到：{'已签' if today else '未签'}")
     print("任务：")
     for task in campaign.tasks:
         mark = "可领取" if task.claimable else "未完成"
@@ -207,8 +214,8 @@ def _print_campaign(api: CampaignApi) -> None:
             print(f"  {milestone.get('title')}: {milestone.get('subtitle')}")
 
 
-def _print_records(api: CampaignApi) -> None:
-    for record in api.records()[:15]:
+def _print_records(records: list[dict]) -> None:
+    for record in records[:15]:
         stamp = record.get("create_time_ms")
         when = ""
         if isinstance(stamp, (int, float)):
@@ -225,7 +232,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     def common(p: argparse.ArgumentParser) -> None:
         p.add_argument("--json", action="store_true", help="输出 JSON")
-        p.add_argument("--notify-webhook", default=None, help="需要关注的结果 POST 到这个地址")
+        p.add_argument(
+            "--notify-webhook",
+            default=config.NOTIFY_WEBHOOK,
+            help="需要关注的结果 POST 到这个地址，默认读 DOUBAO_NOTIFY_WEBHOOK",
+        )
 
     for name, help_text in (
         ("run", "签到一次"),
@@ -267,18 +278,51 @@ def main(argv: list[str] | None = None) -> int:
             print(f"没有可用凭据：{exc}", file=sys.stderr)
             return EXIT_CODES[Result.NO_CREDENTIAL.value]
         try:
-            if command in ("tasks", "status"):
-                _print_campaign(api)
+            if command == "tasks":
+                campaign = api.detail()
+                if args.json:
+                    print(json.dumps(campaign.to_dict(), ensure_ascii=False, indent=2))
+                else:
+                    _print_campaign(campaign, None, show_today=False)
+            elif command == "status":
+                campaign = api.detail()
+                today = api.today_signin()
+                if args.json:
+                    print(
+                        json.dumps(
+                            {"campaign": campaign.to_dict(), "today_signin": today},
+                            ensure_ascii=False,
+                            indent=2,
+                        )
+                    )
+                else:
+                    _print_campaign(campaign, today)
             elif command == "records":
-                _print_records(api)
+                records = api.records()
+                if args.json:
+                    print(json.dumps(records, ensure_ascii=False, indent=2))
+                else:
+                    _print_records(records)
             else:
                 success, failed, reasons = api.claim_all()
-                print(f"领取成功 {success} 个，失败 {failed} 个")
-                for reason in reasons:
-                    print(f"  - {reason}")
+                if args.json:
+                    print(
+                        json.dumps(
+                            {"success": success, "failed": failed, "reasons": reasons},
+                            ensure_ascii=False,
+                            indent=2,
+                        )
+                    )
+                else:
+                    print(f"领取成功 {success} 个，失败 {failed} 个")
+                    for reason in reasons:
+                        print(f"  - {reason}")
         except AuthError as exc:
             print(f"登录态失效：{exc}", file=sys.stderr)
             return EXIT_CODES[Result.AUTH_ERROR.value]
+        except TimeoutApiError as exc:
+            print(f"请求超时：{exc}", file=sys.stderr)
+            return EXIT_CODES[Result.TIMEOUT.value]
         except ApiError as exc:
             print(f"接口失败：{exc}", file=sys.stderr)
             return EXIT_CODES[Result.NETWORK.value]
