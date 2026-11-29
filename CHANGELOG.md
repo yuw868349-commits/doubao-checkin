@@ -1,5 +1,10 @@
 # 更新记录
 
+## Unreleased
+
+- CI 升级到当前 actions 大版本：checkout / setup-python / upload-artifact / CodeQL / dependency-review。
+- dev 依赖上限跟随 Dependabot：pytest `<10`、mypy `<3`、twine `<8`、pycryptodome `<5`。
+
 ## 0.3.1 - 2026-11-29
 
 仓库工程化与可观测性收口，不改变签到协议。
