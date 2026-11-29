@@ -46,12 +46,18 @@ Linux、容器和 GitHub Actions 用这种方式。
 
 仓库 Secrets 里加一个 `DOUBAO_COOKIES_JSON`，值是上面任意一种 JSON 的压缩版。workflow 会把它注进环境变量，不落盘。
 
+```bash
+gh secret set DOUBAO_COOKIES_JSON -R <owner>/<repo> < cookies.json
+```
+
+没有配置 secret 时，workflow 会跳过签到并写 notice，不会失败刷红。配置后才会真正执行。
+
 GitHub 的定时任务不保证准点，高峰期可能延迟几十分钟；cron 是 UTC，`10 0 * * *` 对应北京时间 08:10。
 
 ## 失效了怎么办
 
 - `AUTH_ERROR`：Cookie 过期，重新登录后覆盖 `data/cookies.json`。
-- `SIGNIN_CLOSED`（`710010702`）：网页端签到入口被平台下线，页面自己的签名请求也一样被拒；`silent-poll` 会在窗口内继续重试。
+- `SIGNIN_CLOSED`（`710010702`）：平台临时拒绝，可能是灰度、风控或时段限制；接口和登录态本身没坏，`silent-poll` 会在窗口内继续重试。
 - `NETWORK`：接口打不开，先查网络和代理。
 - `unknown`：接口回了没见过的结构，把 `data/last-result.json` 的 `detail` 贴到 issue。
 

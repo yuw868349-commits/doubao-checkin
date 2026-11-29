@@ -6,6 +6,9 @@
 
 ## 验证
 
-- [ ] `pytest` 通过
-- [ ] `ruff check .` 通过
-- [ ] 没有提交任何真实 Cookie 或运行产物
+- [ ] `make check` 通过
+- [ ] 新功能有成功路径和失败路径测试
+- [ ] 改了 workflow 时 `actionlint` 通过
+- [ ] 文档 / `CHANGELOG.md` 已同步
+- [ ] 没有提交任何真实 Cookie、日志、`data/` 运行产物
+- [ ] 没有引入多账号、伪造任务完成状态或绕过风控的逻辑

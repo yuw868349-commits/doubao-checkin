@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,13 +8,13 @@ dynamic = ["version"]
 description = "Automate Doubao's daily check-in and campaign rewards over the HTTP API."
 readme = "README.md"
 requires-python = ">=3.10"
-license = {text = "MIT"}
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{name = "yuw868349-commits"}]
 keywords = ["doubao", "checkin", "api", "automation"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
@@ -29,6 +29,9 @@ dependencies = [
 [project.urls]
 Homepage = "https://github.com/yuw868349-commits/doubao-checkin"
 Issues = "https://github.com/yuw868349-commits/doubao-checkin/issues"
+Changelog = "https://github.com/yuw868349-commits/doubao-checkin/blob/main/CHANGELOG.md"
+Security = "https://github.com/yuw868349-commits/doubao-checkin/security/policy"
+Documentation = "https://github.com/yuw868349-commits/doubao-checkin#readme"
 
 [project.optional-dependencies]
 dev = [
@@ -36,6 +39,8 @@ dev = [
     "pytest-cov>=5,<8",
     "ruff>=0.4,<1",
     "mypy>=1.10,<2",
+    "pre-commit>=3.7,<5",
+    "pip-audit>=2.7,<3",
     "build>=1.2,<2",
     "twine>=5,<7",
 ]
@@ -83,9 +88,12 @@ addopts = "-q"
 
 [tool.coverage.run]
 source = ["doubao_checkin"]
+branch = true
 concurrency = ["thread"]
 
 [tool.coverage.report]
+fail_under = 75
+show_missing = true
 exclude_lines = [
     "pragma: no cover",
     "if __name__ == .__main__.:",

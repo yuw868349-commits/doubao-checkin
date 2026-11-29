@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全漏洞
+    url: https://github.com/yuw868349-commits/doubao-checkin/security/policy
+    about: 请不要公开披露 Cookie、sessionid 或漏洞细节，按 SECURITY.md 私密上报。
+  - name: 使用问题
+    url: https://github.com/yuw868349-commits/doubao-checkin/blob/main/docs/troubleshooting.md
+    about: 先看排障文档，再决定是否开 issue。

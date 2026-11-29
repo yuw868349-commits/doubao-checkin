@@ -1,5 +1,19 @@
 # 更新记录
 
+## 0.3.1 - 2026-11-29
+
+仓库工程化与可观测性收口，不改变签到协议。
+
+- 修正 `SIGNIN_CLOSED` 的语义：`710010702` 是平台临时灰度/风控，不是永久下线；
+  入口恢复后同一请求可返回 `code=0`，`silent-poll` 继续重试即可。
+- GitHub Actions 签到增加 secret 预检：没有 `DOUBAO_COOKIES_JSON` 时跳过并写 notice，
+  不再每天失败刷红；配置后正常执行，并上传结果 artifact。
+- 新增 CodeQL、依赖审查、Release 三条工作流；CI 增加依赖漏洞审计、覆盖率 artifact
+  和并发取消。
+- 新增 `Makefile`、架构/排障文档、Issue 模板、PR 模板与行为准则。
+- 打包改用 PEP 639 许可证声明，构建不再有 license 弃用警告。
+- README 重写：特性、凭据、命令、Actions、部署、架构、接口、结果码、安全分区。
+
 ## 0.3.0 - 2026-11-28
 
 **改成纯 API，删掉 Playwright。** 仓库不再下载 Chromium，不再截图，不再开页面。

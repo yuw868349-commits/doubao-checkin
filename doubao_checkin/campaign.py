@@ -5,8 +5,8 @@
 - `v3/detail/` 是任务清单，`task_status` 0 未开始、1 待完成、2 已完成/待确认；
   任务完成后才带 `task_id`，领奖只认这个 id（字符串形式，传数字会 400）。
 - 每日签到在 v3 任务里可能根本不存在；接口 `/campaign/landing/checkin` 要求
-  先上报一次 click，再执行签到。部分账号/时段会被服务端以 710010702 拒绝，
-  这属于平台侧下线，不是参数错误。
+  先上报一次 click，再执行签到。部分账号/时段会被服务端以 710010702 临时拒绝，
+  这是平台侧灰度或风控，不是参数错误；入口恢复后同一请求即可成功。
 """
 
 from __future__ import annotations
@@ -237,7 +237,7 @@ class CampaignApi:
         if code == CODE_SIGNIN_CLOSED:
             return SigninOutcome(
                 result="SIGNIN_CLOSED",
-                detail="平台以 710010702 拒绝签到：网页端签到入口已下线，接口仍在但当前账号/时段不可用",
+                detail="平台以 710010702 临时拒绝签到：接口与登录态正常，可能是灰度、风控或时段限制，稍后重试",
             )
         return SigninOutcome(
             result="FAILED", detail=f"签到被拒：code={code} {response.message()}".strip()

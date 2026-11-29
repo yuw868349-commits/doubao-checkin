@@ -47,7 +47,7 @@ META: dict[str, ResultMeta] = {
     Result.AUTH_ERROR.value: ResultMeta("登录态失效，需要重新登录", 2, True),
     Result.CLIENT_ONLY.value: ResultMeta("活动页把当前会话判定成网页端，拒绝签到", 3, True),
     Result.SIGNIN_CLOSED.value: ResultMeta(
-        "平台已下线网页端签到入口，接口仍在但本账号/本时段不可用", 11, True
+        "平台临时拒绝签到（710010702），接口和登录态正常，稍后重试", 11, True
     ),
     Result.NETWORK.value: ResultMeta("接口打不开，重试后仍然失败", 4, True),
     Result.TIMEOUT.value: ResultMeta("时间预算用完或请求超时", 5, True),

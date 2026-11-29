@@ -1,0 +1,59 @@
+name: Bug 报告
+description: 签到失败、结果异常、接口返回非预期
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先跑 `python checkin.py doctor --online`，并确认 `data/last-result.json` 的结果。
+        **不要贴 Cookie、sessionid、token 或带 Cookie 的截图。**
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: 'python checkin.py --version 的输出'
+      placeholder: "0.3.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 运行环境
+      options:
+        - Linux / 服务器
+        - Docker
+        - GitHub Actions
+        - macOS
+        - Windows
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: 执行的命令
+      placeholder: "python checkin.py run"
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 实际结果
+      description: '贴 data/last-result.json 的 result/report/detail（删掉任何凭据）'
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: doctor 输出
+      description: 'python checkin.py doctor --json（确认没有 Cookie）'
+      render: json
+    validations:
+      required: false
