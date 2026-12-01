@@ -37,6 +37,7 @@ class ApiResponse:
     msg: str
     data: Any
     raw: dict[str, Any]
+    trace_id: str | None = None
 
     @property
     def biz_error(self) -> dict[str, Any] | None:
@@ -102,7 +103,7 @@ class Client:
                     request, timeout=config.Timing.TIMEOUT
                 ) as response:
                     raw = json.loads(response.read().decode("utf-8"))
-                    return self._parse(raw)
+                    return self._parse(raw, _trace_id(response))
             except urllib.error.HTTPError as exc:
                 if exc.code in (401, 403):
                     raise AuthError(f"HTTP {exc.code}，登录态可能失效") from exc
@@ -122,9 +123,27 @@ class Client:
         raise ApiError(f"请求 {path} 失败：{last_error}")
 
     @staticmethod
-    def _parse(raw: dict[str, Any]) -> ApiResponse:
+    def _parse(raw: dict[str, Any], trace_id: str | None = None) -> ApiResponse:
         try:
             code = int(raw.get("code", raw.get("status_code", -1)))
         except (TypeError, ValueError):
             code = -1
-        return ApiResponse(code=code, msg=str(raw.get("msg") or ""), data=raw.get("data"), raw=raw)
+        return ApiResponse(
+            code=code,
+            msg=str(raw.get("msg") or ""),
+            data=raw.get("data"),
+            raw=raw,
+            trace_id=trace_id,
+        )
+
+
+def _trace_id(response: Any) -> str | None:
+    """网关的 x-tt-logid 是向平台报障时唯一有用的凭证，能取到就带上。"""
+    headers = getattr(response, "headers", None)
+    if headers is None:
+        return None
+    for name in ("x-tt-logid", "x-tt-trace-id"):
+        value = headers.get(name)
+        if value:
+            return str(value).strip()
+    return None

@@ -201,6 +201,13 @@ def _print_campaign(campaign: Campaign, today: dict | None, *, show_today: bool 
     print(f"累计额度：{campaign.total_amount if campaign.total_amount is not None else '未知'}")
     if show_today:
         print(f"今日签到：{'已签' if today else '未签'}")
+    state = getattr(campaign, "daily_checkin", None)
+    if state is not None:
+        line = f"签到状态：今天{'已签' if state.checked_in_today else '未签'}"
+        summary = state.summary()
+        if summary:
+            line = f"{line}（{summary}）"
+        print(line)
     print("任务：")
     for task in campaign.tasks:
         mark = "可领取" if task.claimable else "未完成"

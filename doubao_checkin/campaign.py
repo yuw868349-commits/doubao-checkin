@@ -5,15 +5,17 @@
 - `v3/detail/` 是任务清单，`task_status` 0 未开始、1 待完成、2 已完成/待确认；
   任务完成后才带 `task_id`，领奖只认这个 id（字符串形式，传数字会 400）。
 - 每日签到在 v3 任务里可能根本不存在；接口 `/campaign/landing/checkin` 要求
-  先上报一次 click，再执行签到。部分账号/时段会被服务端以 710010702 临时拒绝，
-  这是平台侧灰度或风控，不是参数错误；入口恢复后同一请求即可成功。
+  先上报一次 click，再执行签到。线上前端只传 `scene`（活动组代码），这里先按前端
+  载荷发，再退化到带 `biz_params` 的旧载荷。部分账号/时段会被服务端以 710010702
+  临时拒绝，这是平台侧灰度或风控，不是参数错误；入口恢复后同一请求即可成功。
+  被拒后先复核活动详情与额度流水，确认不是「已经签过」，再判定失败。
 """
 
 from __future__ import annotations
 
 import contextlib
 import datetime as dt
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -53,10 +55,34 @@ class Task:
 
 
 @dataclass
+class DailyCheckin:
+    """活动详情里 `daily_signin` 任务的状态快照。
+
+    活动详情是「今天到底签没签」最权威的口径，比签到接口的返回更稳。
+    """
+
+    checked_in_today: bool = False
+    continuous_days: int | None = None
+    total_days: int | None = None
+    last_checkin_date: str = ""
+
+    def summary(self) -> str:
+        parts = []
+        if self.last_checkin_date:
+            parts.append(f"上次签到 {self.last_checkin_date}")
+        if self.continuous_days is not None:
+            parts.append(f"连续 {self.continuous_days} 天")
+        if self.total_days is not None:
+            parts.append(f"累计 {self.total_days} 天")
+        return "，".join(parts)
+
+
+@dataclass
 class Campaign:
     tasks: list[Task] = field(default_factory=list)
     total_amount: int | None = None
     milestones: list[dict[str, Any]] = field(default_factory=list)
+    daily_checkin: DailyCheckin | None = None
 
     def claimable(self) -> list[Task]:
         return [t for t in self.tasks if t.claimable]
@@ -66,6 +92,7 @@ class Campaign:
             "total_amount": self.total_amount,
             "tasks": [task.to_dict() for task in self.tasks],
             "milestones": self.milestones,
+            "daily_checkin": vars(self.daily_checkin) if self.daily_checkin else None,
         }
 
 
@@ -95,6 +122,21 @@ def _text(record: dict[str, Any], names: Iterable[str]) -> str:
         if isinstance(value, str) and value.strip():
             return value.strip()
     return ""
+
+
+def _walk(node: Any, depth: int = 0) -> Iterator[dict[str, Any]]:
+    """深度优先遍历响应里的对象：接口字段层级不固定时用这个兜底。"""
+    if depth > 8 or node is None:
+        return
+    if isinstance(node, list):
+        for entry in node:
+            yield from _walk(entry, depth + 1)
+        return
+    if isinstance(node, dict):
+        yield node
+        for value in node.values():
+            if isinstance(value, (dict, list)):
+                yield from _walk(value, depth + 1)
 
 
 def tasks_from(payload: dict[str, Any]) -> list[Task]:
@@ -141,6 +183,23 @@ def tasks_from(payload: dict[str, Any]) -> list[Task]:
     return found
 
 
+def daily_checkin_from(payload: dict[str, Any]) -> DailyCheckin | None:
+    """从详情响应里取 daily_signin 的状态；活动里没有这个任务时返回 None。"""
+    for node in _walk(payload):
+        if node.get("campaign_code") != "daily_signin":
+            continue
+        raw = node.get("daily_checkin")
+        if not isinstance(raw, dict):
+            return DailyCheckin()
+        return DailyCheckin(
+            checked_in_today=bool(raw.get("checked_in_today")),
+            continuous_days=_number(raw.get("continuous_days")),
+            total_days=_number(raw.get("total_days")),
+            last_checkin_date=_text(raw, ("last_checkin_date",)),
+        )
+    return None
+
+
 def records_from(payload: dict[str, Any]) -> list[dict[str, Any]]:
     records = payload.get("records")
     if isinstance(records, list):
@@ -179,7 +238,12 @@ class CampaignApi:
             tasks=tasks_from(data),
             total_amount=total,
             milestones=[m for m in data.get("milestones") or [] if isinstance(m, dict)],
+            daily_checkin=daily_checkin_from(data),
         )
+
+    def daily_checkin_state(self) -> DailyCheckin | None:
+        """只取签到状态，给失败后的复核和排障用。"""
+        return self.detail().daily_checkin
 
     def records(self, page_size: int = 100) -> list[dict[str, Any]]:
         response = self.client.post(config.RECORDS_PATH, {"page_size": page_size})
@@ -202,17 +266,52 @@ class CampaignApi:
     def signin(self) -> SigninOutcome:
         record = self.today_signin()
         if record is not None:
-            stamp = record_time(record)
-            return SigninOutcome(
-                result="already",
-                detail="额度流水里已有今天的每日签到记录",
-                amount=_number(record.get("amount")),
-                record_time=stamp,
-            )
+            return self._from_record(record, "额度流水里已有今天的每日签到记录")
 
         self._report_click()
-        response = self.client.post(
-            config.CHECKIN_PATH,
+        closed: ApiResponse | None = None
+        failure: ApiResponse | None = None
+        for payload in self._checkin_payloads():
+            response = self.client.post(config.CHECKIN_PATH, payload)
+            if response.code == 0:
+                return self._from_ok(response)
+            if response.code == CODE_SIGNIN_CLOSED:
+                # 线上前端只传 scene，旧载荷再试一次；都拒绝再复核状态
+                closed = response
+                continue
+            failure = response
+
+        if failure is not None:
+            return SigninOutcome(
+                result="FAILED",
+                detail=f"签到被拒：code={failure.code} {failure.message()}".strip(),
+            )
+        # 710010702 之后复核一次：详情说已签、或流水出现记录，就不能算失败
+        state = self._safe_state()
+        if state is not None and state.checked_in_today:
+            return SigninOutcome(result="already", detail="活动详情显示今天已签到")
+        verified: SigninOutcome | None = None
+        with contextlib.suppress(ApiError, AuthError):
+            record = self.today_signin()
+            if record is not None:
+                verified = self._from_record(record, "复核时额度流水已出现今天的签到记录")
+        if verified is not None:
+            return verified
+        detail = (
+            "平台以 710010702 临时拒绝签到：接口与登录态正常，可能是灰度、风控或时段限制，稍后重试"
+        )
+        summary = state.summary() if state else ""
+        if summary:
+            detail = f"{detail}（{summary}）"
+        if closed is not None and closed.trace_id:
+            detail = f"{detail}；trace={closed.trace_id}"
+        return SigninOutcome(result="SIGNIN_CLOSED", detail=detail)
+
+    @staticmethod
+    def _checkin_payloads() -> list[dict[str, Any]]:
+        """线上前端只带 scene；带 biz_params 的旧载荷留着做兼容兜底。"""
+        return [
+            {"scene": config.CAMPAIGN_GROUP},
             {
                 "scene": config.CAMPAIGN_GROUP,
                 "biz_params": {
@@ -220,34 +319,39 @@ class CampaignApi:
                     "campaign_group_code": config.CAMPAIGN_GROUP,
                 },
             },
-        )
-        code = response.code
-        if code == 0:
-            data = response.data if isinstance(response.data, dict) else {}
-            checked = bool(data.get("checked_in") or data.get("checked_in_today"))
-            if checked:
-                return SigninOutcome(
-                    result="success",
-                    detail="签到接口返回成功",
-                    amount=_number(data.get("reward_amount")),
-                )
-            # code 0 但不能确认：用流水兜底
-            fallback = self.today_signin()
-            if fallback is not None:
-                return SigninOutcome(
-                    result="success",
-                    detail="接口未回确认，但额度流水已出现今日签到",
-                    amount=_number(fallback.get("amount")),
-                    record_time=record_time(fallback),
-                )
-            return SigninOutcome(result="unknown", detail="签到接口返回 code 0，但流水里没有记录")
-        if code == CODE_SIGNIN_CLOSED:
+        ]
+
+    def _from_ok(self, response: ApiResponse) -> SigninOutcome:
+        data = response.data if isinstance(response.data, dict) else {}
+        # checked_in 是前端的判据，idempotent 表示今天已经签过、这次是重复请求
+        if bool(data.get("checked_in") or data.get("checked_in_today") or data.get("idempotent")):
             return SigninOutcome(
-                result="SIGNIN_CLOSED",
-                detail="平台以 710010702 临时拒绝签到：接口与登录态正常，可能是灰度、风控或时段限制，稍后重试",
+                result="success",
+                detail="签到接口返回成功",
+                amount=_number(data.get("reward_amount")),
             )
+        fallback = self.today_signin()
+        if fallback is not None:
+            return SigninOutcome(
+                result="success",
+                detail="接口未回确认，但额度流水已出现今日签到",
+                amount=_number(fallback.get("amount")),
+                record_time=record_time(fallback),
+            )
+        return SigninOutcome(result="unknown", detail="签到接口返回 code 0，但流水里没有记录")
+
+    def _safe_state(self) -> DailyCheckin | None:
+        with contextlib.suppress(ApiError, AuthError):
+            return self.daily_checkin_state()
+        return None
+
+    @staticmethod
+    def _from_record(record: dict[str, Any], detail: str) -> SigninOutcome:
         return SigninOutcome(
-            result="FAILED", detail=f"签到被拒：code={code} {response.message()}".strip()
+            result="already",
+            detail=detail,
+            amount=_number(record.get("amount")),
+            record_time=record_time(record),
         )
 
     def _report_click(self) -> None:

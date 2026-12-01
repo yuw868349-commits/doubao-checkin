@@ -20,11 +20,12 @@ python checkin.py doctor --online
 
 ### `SIGNIN_CLOSED`（`710010702`）
 
-平台临时拒绝签到。接口和登录态本身没坏，常见于灰度、风控或时段限制。
+平台侧签到入口不可用。接口路径、信封参数和登录态本身没坏，常见于灰度、风控或时段限制。
 
-- `run` 会直接返回，不会假装成功。
+- `run` 会先按线上前端载荷（只带 `scene`）发一次，被拒再退到旧载荷，最后复核详情与流水；真没签上才会返回这个码。
+- `detail` 里的 `daily_checkin` 是权威口径：`checked_in_today`、`last_checkin_date`、`total_days`。结果里的括号摘要就是从这来的。
+- 如果连续多天都是这个码，先看 `status`：`total_days` 连续几天不再增长，说明签到确实没成功，把结果里的 `trace=` 和 `doctor --json` 一起发给平台反馈。
 - `silent-poll` 会在窗口内继续重试；入口恢复后同一请求会返回 `code=0`。
-- 如果连续多天都是这个码，先跑 `records` 确认流水里确实没有当天记录，再开 issue。
 
 ### `NETWORK` / `TIMEOUT`
 

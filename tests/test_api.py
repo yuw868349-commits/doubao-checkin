@@ -49,6 +49,14 @@ def test_request_carries_client_envelope(monkeypatch):
     assert request.get_header("Cookie").startswith("sessionid=secret")
 
 
+def test_trace_id_is_captured(monkeypatch):
+    class Resp(FakeResponse):
+        headers = {"x-tt-logid": "2026trace"}
+
+    monkeypatch.setattr(api.urllib.request, "urlopen", lambda request, timeout: Resp({"code": 0}))
+    assert api.Client(_cookies()).post("/x").trace_id == "2026trace"
+
+
 def test_biz_error_marks_response_not_ok(monkeypatch):
     monkeypatch.setattr(
         api.urllib.request,

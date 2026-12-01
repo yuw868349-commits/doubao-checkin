@@ -28,6 +28,31 @@ def test_detail_reads_total_and_tasks(monkeypatch):
     assert result.milestones == [{"title": "500"}]
 
 
+def test_detail_parses_daily_checkin_state(monkeypatch):
+    payload = {
+        "tasks": [
+            {
+                "campaign_code": "daily_signin",
+                "title": "每日签到",
+                "task_status": 1,
+                "daily_checkin": {
+                    "checked_in_today": False,
+                    "continuous_days": 0,
+                    "total_days": 10,
+                    "last_checkin_date": "2026-11-29",
+                },
+            }
+        ]
+    }
+    instance = _api(monkeypatch, lambda path, body=None, referer=None: _ok(payload))
+    state = instance.detail().daily_checkin
+    assert state is not None
+    assert state.checked_in_today is False
+    assert state.total_days == 10
+    assert "累计 10 天" in state.summary()
+    assert "上次签到 2026-11-29" in state.summary()
+
+
 def test_detail_surfaces_auth_error(monkeypatch):
     instance = _api(
         monkeypatch,
@@ -87,6 +112,87 @@ def test_signin_closed_maps_710010702(monkeypatch):
     instance = _api(monkeypatch, responder)
     outcome = instance.signin()
     assert outcome.result == "SIGNIN_CLOSED"
+
+
+def test_signin_prefers_frontend_payload(monkeypatch):
+    bodies = []
+
+    def responder(path, body=None, referer=None):
+        if path == config.RECORDS_PATH:
+            return _ok({"records": []})
+        if path == config.CHECKIN_PATH:
+            bodies.append(body)
+            return _ok({"checked_in": True, "reward_amount": 200})
+        return _ok({})
+
+    instance = _api(monkeypatch, responder)
+    assert instance.signin().result == "success"
+    assert bodies[0] == {"scene": config.CAMPAIGN_GROUP}
+
+
+def test_signin_treats_idempotent_as_success(monkeypatch):
+    def responder(path, body=None, referer=None):
+        if path == config.RECORDS_PATH:
+            return _ok({"records": []})
+        if path == config.CHECKIN_PATH:
+            return _ok({"checked_in": False, "idempotent": True})
+        return _ok({})
+
+    instance = _api(monkeypatch, responder)
+    assert instance.signin().result == "success"
+
+
+def test_signin_closed_verifies_detail(monkeypatch):
+    detail_payload = {
+        "tasks": [
+            {
+                "campaign_code": "daily_signin",
+                "title": "每日签到",
+                "daily_checkin": {"checked_in_today": True},
+            }
+        ]
+    }
+
+    def responder(path, body=None, referer=None):
+        if path == config.RECORDS_PATH:
+            return _ok({"records": []})
+        if path == config.DETAIL_PATH:
+            return _ok(detail_payload)
+        return ApiResponse(710010702, "系统错误", None, {})
+
+    instance = _api(monkeypatch, responder)
+    outcome = instance.signin()
+    assert outcome.result == "already"
+    assert "活动详情" in outcome.detail
+
+
+def test_signin_closed_reports_state_and_trace(monkeypatch):
+    detail_payload = {
+        "tasks": [
+            {
+                "campaign_code": "daily_signin",
+                "title": "每日签到",
+                "daily_checkin": {
+                    "checked_in_today": False,
+                    "total_days": 10,
+                    "last_checkin_date": "2026-11-29",
+                },
+            }
+        ]
+    }
+
+    def responder(path, body=None, referer=None):
+        if path == config.RECORDS_PATH:
+            return _ok({"records": []})
+        if path == config.DETAIL_PATH:
+            return _ok(detail_payload)
+        return ApiResponse(710010702, "系统错误", None, {}, trace_id="2026trace")
+
+    instance = _api(monkeypatch, responder)
+    outcome = instance.signin()
+    assert outcome.result == "SIGNIN_CLOSED"
+    assert "累计 10 天" in outcome.detail
+    assert "trace=2026trace" in outcome.detail
 
 
 def test_signin_failed_on_other_codes(monkeypatch):
